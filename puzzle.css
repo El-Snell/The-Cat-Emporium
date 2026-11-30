@@ -126,67 +126,6 @@
   pointer-events: none;
 }
 
-.puzzle-instructions {
-  position: fixed;
-  z-index: 2;
-  top: max(12px, env(safe-area-inset-top));
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 12px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 14px;
-  background: rgba(31, 26, 45, 0.94);
-  color: #fff;
-  font: 15px/1.35 system-ui, sans-serif;
-  text-align: center;
-  transform: translateX(-50%);
-  pointer-events: none;
-  box-sizing: border-box;
-}
-
-.puzzle-instructions strong {
-  font-size: 18px;
-}
-
-.puzzle-announcement {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.puzzle-moves {
-  color: #e6dbf4;
-  font-weight: 700;
-}
-
-.puzzle-toast {
-  position: fixed;
-  z-index: 30;
-  right: 20px;
-  bottom: 20px;
-  max-width: min(360px, calc(100vw - 40px));
-  padding: 14px 18px;
-  border-radius: 12px;
-  background: #252033;
-  color: #fff;
-  font: 700 16px/1.4 system-ui, sans-serif;
-  box-shadow: 0 5px 24px rgba(0, 0, 0, 0.35);
-}
-
-.puzzle-toast[hidden] {
-  display: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .puzzle-tab {
     transition: none;

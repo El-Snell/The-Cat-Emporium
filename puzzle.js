@@ -4,6 +4,7 @@
 
   const sourceDocument = document.documentElement.cloneNode(true);
   sourceDocument.querySelectorAll("script").forEach((script) => script.remove());
+  sourceDocument.querySelectorAll(".puzzle-tab, .puzzle-dialog").forEach((element) => element.remove());
   const base = document.createElement("base");
   base.href = document.baseURI;
   sourceDocument.querySelector("head").prepend(base);
@@ -24,37 +25,19 @@
 
   const dialog = document.createElement("dialog");
   dialog.className = "puzzle-dialog";
-  dialog.setAttribute("aria-labelledby", "puzzle-title");
+  dialog.setAttribute("aria-label", "Homepage jigsaw puzzle");
   dialog.innerHTML = `
     <div class="puzzle-board" role="group" aria-label="Scrambled homepage jigsaw">
     </div>
-    <div class="puzzle-instructions">
-      <strong id="puzzle-title">The homepage got scrambled!</strong>
-      <span>Drag each piece into place. Drop it over another piece to swap them.</span>
-      <span>Keyboard: press Enter on one piece, then another.</span>
-      <span class="puzzle-moves">60 pieces &middot; Moves: <span id="puzzle-move-count">0</span></span>
-      <span class="puzzle-announcement" aria-live="polite"></span>
-    </div>
   `;
-
-  const toast = document.createElement("div");
-  toast.className = "puzzle-toast";
-  toast.setAttribute("role", "status");
-  toast.textContent = "Page restored! You solved the homepage jigsaw.";
-  toast.hidden = true;
-
-  document.body.append(puzzlePiece, dialog, toast);
+  document.body.append(puzzlePiece, dialog);
 
   const board = dialog.querySelector(".puzzle-board");
-  const moveCount = dialog.querySelector("#puzzle-move-count");
-  const announcement = dialog.querySelector(".puzzle-announcement");
   const tileButtons = new Map();
   let tiles = Array.from({ length: pieceCount }, (_, index) => index + 1);
-  let moves = 0;
   let selectedTile = null;
   let opening = false;
   let openTimer;
-  let toastTimer;
 
   function edgePath(start, end, mode) {
     const dx = end.x - start.x;
@@ -231,19 +214,12 @@
   function finishPuzzle() {
     if (!tiles.every((tile, index) => tile === index + 1)) return false;
     dialog.close();
-    toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.hidden = true;
-    }, 3500);
     return true;
   }
 
   function swapPieces(first, second, focusTile) {
     if (first === second) return;
     [tiles[first], tiles[second]] = [tiles[second], tiles[first]];
-    moves += 1;
-    moveCount.textContent = String(moves);
     selectedTile = null;
     renderBoard(focusTile);
     finishPuzzle();
@@ -252,13 +228,11 @@
   function selectWithKeyboard(tile) {
     if (selectedTile === null) {
       selectedTile = tile;
-      announcement.textContent = `Piece ${tile} selected. Choose another piece to swap.`;
       updateSelection();
       return;
     }
     if (selectedTile === tile) {
       selectedTile = null;
-      announcement.textContent = "Selection cleared.";
       updateSelection();
       return;
     }
@@ -271,7 +245,6 @@
   board.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && selectedTile !== null) {
       selectedTile = null;
-      announcement.textContent = "Selection cleared.";
       updateSelection();
     }
   });
@@ -282,10 +255,7 @@
     puzzlePiece.classList.add("is-revealed");
     openTimer = setTimeout(() => {
       tiles = Array.from({ length: pieceCount }, (_, index) => index + 1);
-      moves = 0;
       selectedTile = null;
-      moveCount.textContent = "0";
-      announcement.textContent = "";
       shuffleTiles();
       if (tileButtons.size === 0) buildBoard();
       renderBoard();
