@@ -35,7 +35,7 @@
   const board = dialog.querySelector(".puzzle-board");
   const tileButtons = new Map();
   let tiles = Array.from({ length: pieceCount }, (_, index) => index + 1);
-  let selectedTile = null;
+  const positions = new Map();
   let opening = false;
   let openTimer;
 
@@ -74,12 +74,8 @@
 
   function shuffleTiles() {
     for (let index = tiles.length - 1; index > 0; index -= 1) {
-      const other = Math.floor(Math.random() * (index + 1));
+      const other = Math.floor(Math.random() * index);
       [tiles[index], tiles[other]] = [tiles[other], tiles[index]];
-    }
-
-    if (tiles.every((tile, index) => tile === index + 1)) {
-      [tiles[0], tiles[1]] = [tiles[1], tiles[0]];
     }
   }
 
@@ -115,14 +111,6 @@
     document.body.append(svg);
   }
 
-  function updateSelection() {
-    tileButtons.forEach((button, tile) => {
-      const isSelected = tile === selectedTile;
-      button.classList.toggle("is-selected", isSelected);
-      button.setAttribute("aria-pressed", String(isSelected));
-    });
-  }
-
   function buildBoard() {
     makeClipPaths();
 
@@ -134,8 +122,6 @@
     guide.setAttribute("scrolling", "no");
     guide.srcdoc = sourceMarkup;
     board.append(guide);
-    board.style.setProperty("--puzzle-columns", columns);
-    board.style.setProperty("--puzzle-rows", rows);
 
     for (let tile = 1; tile <= pieceCount; tile += 1) {
       const goalIndex = tile - 1;
@@ -147,10 +133,12 @@
       button.type = "button";
       button.setAttribute(
         "aria-label",
-        `Homepage jigsaw piece ${tile}; drag to swap it with another piece`
+        `Homepage jigsaw piece ${tile}; drag it into its matching position`
       );
-      button.setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-disabled", "false");
       button.style.clipPath = `url(#homepage-jigsaw-piece-${tile})`;
+      button.style.width = `${100 / columns}%`;
+      button.style.height = `${100 / rows}%`;
       frame.srcdoc = sourceMarkup;
       frame.title = `Homepage jigsaw piece ${tile}`;
       frame.tabIndex = -1;
@@ -161,10 +149,15 @@
       button.append(frame);
       button.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
+        const position = positions.get(tile);
+        if (position.placed) return;
         event.preventDefault();
         button.setPointerCapture(event.pointerId);
         button.dataset.dragStartX = String(event.clientX);
         button.dataset.dragStartY = String(event.clientY);
+        button.dataset.dragLeft = String(position.x);
+        button.dataset.dragTop = String(position.y);
+        button.style.zIndex = "5";
         button.classList.add("is-dragging");
       });
       button.addEventListener("pointermove", (event) => {
@@ -179,22 +172,48 @@
         button.classList.remove("is-dragging");
         button.style.transform = "";
         const bounds = board.getBoundingClientRect();
-        const column = Math.floor((event.clientX - bounds.left) / (bounds.width / columns));
-        const row = Math.floor((event.clientY - bounds.top) / (bounds.height / rows));
-        const destination = row * columns + column;
-        const start = tiles.indexOf(tile);
+        const position = positions.get(tile);
+        const x = Math.max(0, Math.min(100 - 100 / columns,
+          Number(button.dataset.dragLeft) +
+          (event.clientX - Number(button.dataset.dragStartX)) / bounds.width * 100));
+        const y = Math.max(0, Math.min(100 - 100 / rows,
+          Number(button.dataset.dragTop) +
+          (event.clientY - Number(button.dataset.dragStartY)) / bounds.height * 100));
+        const targetColumn = (tile - 1) % columns;
+        const targetRow = Math.floor((tile - 1) / columns);
+        const targetX = targetColumn * 100 / columns;
+        const targetY = targetRow * 100 / rows;
 
-        if (column >= 0 && column < columns && row >= 0 && row < rows) {
-          swapPieces(start, destination, tile);
+        if (Math.abs(x - targetX) <= 35 / columns &&
+            Math.abs(y - targetY) <= 35 / rows) {
+          placePiece(tile);
+        } else {
+          position.x = x;
+          position.y = y;
+          button.style.zIndex = "2";
         }
+        button.style.left = `${position.x}%`;
+        button.style.top = `${position.y}%`;
+        finishPuzzle();
       });
-      button.addEventListener("pointercancel", () => {
+      button.addEventListener("pointercancel", (event) => {
+        const bounds = board.getBoundingClientRect();
+        const position = positions.get(tile);
+        position.x = Math.max(0, Math.min(100 - 100 / columns,
+          Number(button.dataset.dragLeft) +
+          (event.clientX - Number(button.dataset.dragStartX)) / bounds.width * 100));
+        position.y = Math.max(0, Math.min(100 - 100 / rows,
+          Number(button.dataset.dragTop) +
+          (event.clientY - Number(button.dataset.dragStartY)) / bounds.height * 100));
+        button.style.left = `${position.x}%`;
+        button.style.top = `${position.y}%`;
+        button.style.zIndex = "2";
         button.classList.remove("is-dragging");
         button.style.transform = "";
       });
       button.addEventListener("click", (event) => {
         if (event.detail !== 0) return;
-        selectWithKeyboard(tile);
+        placePiece(tile);
       });
       tileButtons.set(tile, button);
       board.append(button);
@@ -204,50 +223,44 @@
   function renderBoard(focusTile) {
     tiles.forEach((tile, index) => {
       const button = tileButtons.get(tile);
-      button.style.gridColumn = `${index % columns + 1}`;
-      button.style.gridRow = `${Math.floor(index / columns) + 1}`;
+      const position = {
+        x: index % columns * 100 / columns,
+        y: Math.floor(index / columns) * 100 / rows,
+        placed: false
+      };
+      positions.set(tile, position);
+      button.style.left = `${position.x}%`;
+      button.style.top = `${position.y}%`;
+      button.style.transform = "";
+      button.style.zIndex = "";
+      button.classList.remove("is-placed", "is-dragging");
+      button.setAttribute("aria-disabled", "false");
     });
-    updateSelection();
     if (focusTile) tileButtons.get(focusTile).focus();
   }
 
   function finishPuzzle() {
-    if (!tiles.every((tile, index) => tile === index + 1)) return false;
+    if (!tiles.every((tile) => positions.get(tile)?.placed)) return false;
     dialog.close();
     return true;
   }
 
-  function swapPieces(first, second, focusTile) {
-    if (first === second) return;
-    [tiles[first], tiles[second]] = [tiles[second], tiles[first]];
-    selectedTile = null;
-    renderBoard(focusTile);
+  function placePiece(tile) {
+    const position = positions.get(tile);
+    if (!position || position.placed) return;
+    const targetX = ((tile - 1) % columns) * 100 / columns;
+    const targetY = Math.floor((tile - 1) / columns) * 100 / rows;
+    position.x = targetX;
+    position.y = targetY;
+    position.placed = true;
+    const button = tileButtons.get(tile);
+    button.style.left = `${targetX}%`;
+    button.style.top = `${targetY}%`;
+    button.classList.add("is-placed");
+    button.style.zIndex = "";
+    button.setAttribute("aria-disabled", "true");
     finishPuzzle();
   }
-
-  function selectWithKeyboard(tile) {
-    if (selectedTile === null) {
-      selectedTile = tile;
-      updateSelection();
-      return;
-    }
-    if (selectedTile === tile) {
-      selectedTile = null;
-      updateSelection();
-      return;
-    }
-
-    const first = tiles.indexOf(selectedTile);
-    const second = tiles.indexOf(tile);
-    swapPieces(first, second, tile);
-  }
-
-  board.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && selectedTile !== null) {
-      selectedTile = null;
-      updateSelection();
-    }
-  });
 
   puzzlePiece.addEventListener("click", () => {
     if (opening || dialog.open) return;
@@ -255,7 +268,6 @@
     puzzlePiece.classList.add("is-revealed");
     openTimer = setTimeout(() => {
       tiles = Array.from({ length: pieceCount }, (_, index) => index + 1);
-      selectedTile = null;
       shuffleTiles();
       if (tileButtons.size === 0) buildBoard();
       renderBoard();
