@@ -2,6 +2,16 @@
   const searchParams = new URLSearchParams(window.location.search);
   if (window.self !== window.top || searchParams.has("puzzle-source")) return;
 
+  const sourceDocument = document.documentElement.cloneNode(true);
+  sourceDocument.querySelectorAll("script").forEach((script) => script.remove());
+  const base = document.createElement("base");
+  base.href = document.baseURI;
+  sourceDocument.querySelector("head").prepend(base);
+  const sourceMarkup = `<!doctype html>${sourceDocument.outerHTML}`;
+  const columns = window.innerWidth >= window.innerHeight ? 10 : 6;
+  const rows = window.innerWidth >= window.innerHeight ? 6 : 10;
+  const pieceCount = columns * rows;
+
   const puzzlePiece = document.createElement("button");
   puzzlePiece.className = "puzzle-tab";
   puzzlePiece.type = "button";
@@ -20,9 +30,9 @@
     </div>
     <div class="puzzle-instructions">
       <strong id="puzzle-title">The homepage got scrambled!</strong>
-      <span>Drag the jigsaw pieces to swap them and rebuild the page.</span>
+      <span>Drag each piece into place. Drop it over another piece to swap them.</span>
       <span>Keyboard: press Enter on one piece, then another.</span>
-      <span class="puzzle-moves">Moves: <span id="puzzle-move-count">0</span></span>
+      <span class="puzzle-moves">60 pieces &middot; Moves: <span id="puzzle-move-count">0</span></span>
       <span class="puzzle-announcement" aria-live="polite"></span>
     </div>
   `;
@@ -38,10 +48,8 @@
   const board = dialog.querySelector(".puzzle-board");
   const moveCount = dialog.querySelector("#puzzle-move-count");
   const announcement = dialog.querySelector(".puzzle-announcement");
-  const sourceUrl = new URL(window.location.href);
-  sourceUrl.searchParams.set("puzzle-source", "1");
   const tileButtons = new Map();
-  let tiles = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  let tiles = Array.from({ length: pieceCount }, (_, index) => index + 1);
   let moves = 0;
   let selectedTile = null;
   let opening = false;
@@ -67,8 +75,8 @@
 
   function piecePath(row, column, rightEdges, bottomEdges) {
     const topMode = row === 0 ? 0 : -bottomEdges[row - 1][column];
-    const rightMode = column === 2 ? 0 : rightEdges[row][column];
-    const bottomMode = row === 2 ? 0 : bottomEdges[row][column];
+    const rightMode = column === columns - 1 ? 0 : rightEdges[row][column];
+    const bottomMode = row === rows - 1 ? 0 : bottomEdges[row][column];
     const leftMode = column === 0 ? 0 : -rightEdges[row][column - 1];
 
     return [
@@ -96,11 +104,11 @@
     const namespace = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(namespace, "svg");
     const defs = document.createElementNS(namespace, "defs");
-    const rightEdges = Array.from({ length: 3 }, () =>
-      Array.from({ length: 2 }, () => Math.random() < 0.5 ? -1 : 1)
+    const rightEdges = Array.from({ length: rows }, () =>
+      Array.from({ length: columns - 1 }, () => Math.random() < 0.5 ? -1 : 1)
     );
-    const bottomEdges = Array.from({ length: 2 }, () =>
-      Array.from({ length: 3 }, () => Math.random() < 0.5 ? -1 : 1)
+    const bottomEdges = Array.from({ length: rows - 1 }, () =>
+      Array.from({ length: columns }, () => Math.random() < 0.5 ? -1 : 1)
     );
 
     svg.setAttribute("aria-hidden", "true");
@@ -108,9 +116,9 @@
     svg.style.width = "0";
     svg.style.height = "0";
 
-    for (let tile = 1; tile <= 9; tile += 1) {
-      const row = Math.floor((tile - 1) / 3);
-      const column = (tile - 1) % 3;
+    for (let tile = 1; tile <= pieceCount; tile += 1) {
+      const row = Math.floor((tile - 1) / columns);
+      const column = (tile - 1) % columns;
       const clipPath = document.createElementNS(namespace, "clipPath");
       const path = document.createElementNS(namespace, "path");
       clipPath.id = `homepage-jigsaw-piece-${tile}`;
@@ -135,8 +143,21 @@
   function buildBoard() {
     makeClipPaths();
 
-    for (let tile = 1; tile <= 9; tile += 1) {
+    const guide = document.createElement("iframe");
+    guide.className = "puzzle-guide";
+    guide.title = "Faint guide to the original homepage";
+    guide.tabIndex = -1;
+    guide.setAttribute("aria-hidden", "true");
+    guide.setAttribute("scrolling", "no");
+    guide.srcdoc = sourceMarkup;
+    board.append(guide);
+    board.style.setProperty("--puzzle-columns", columns);
+    board.style.setProperty("--puzzle-rows", rows);
+
+    for (let tile = 1; tile <= pieceCount; tile += 1) {
       const goalIndex = tile - 1;
+      const goalRow = Math.floor(goalIndex / columns);
+      const goalColumn = goalIndex % columns;
       const button = document.createElement("button");
       const frame = document.createElement("iframe");
       button.className = "puzzle-tile";
@@ -147,13 +168,13 @@
       );
       button.setAttribute("aria-pressed", "false");
       button.style.clipPath = `url(#homepage-jigsaw-piece-${tile})`;
-      frame.src = sourceUrl.href;
+      frame.srcdoc = sourceMarkup;
       frame.title = `Homepage jigsaw piece ${tile}`;
       frame.tabIndex = -1;
       frame.setAttribute("aria-hidden", "true");
       frame.setAttribute("scrolling", "no");
-      frame.style.left = `${-(goalIndex % 3) * 100 / 3}vw`;
-      frame.style.top = `${-Math.floor(goalIndex / 3) * 100 / 3}vh`;
+      frame.style.left = `${-goalColumn * 100 / columns}vw`;
+      frame.style.top = `${-goalRow * 100 / rows}vh`;
       button.append(frame);
       button.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
@@ -175,12 +196,12 @@
         button.classList.remove("is-dragging");
         button.style.transform = "";
         const bounds = board.getBoundingClientRect();
-        const column = Math.floor((event.clientX - bounds.left) / (bounds.width / 3));
-        const row = Math.floor((event.clientY - bounds.top) / (bounds.height / 3));
-        const destination = row * 3 + column;
+        const column = Math.floor((event.clientX - bounds.left) / (bounds.width / columns));
+        const row = Math.floor((event.clientY - bounds.top) / (bounds.height / rows));
+        const destination = row * columns + column;
         const start = tiles.indexOf(tile);
 
-        if (column >= 0 && column < 3 && row >= 0 && row < 3) {
+        if (column >= 0 && column < columns && row >= 0 && row < rows) {
           swapPieces(start, destination, tile);
         }
       });
@@ -200,8 +221,8 @@
   function renderBoard(focusTile) {
     tiles.forEach((tile, index) => {
       const button = tileButtons.get(tile);
-      button.style.gridColumn = `${index % 3 + 1}`;
-      button.style.gridRow = `${Math.floor(index / 3) + 1}`;
+      button.style.gridColumn = `${index % columns + 1}`;
+      button.style.gridRow = `${Math.floor(index / columns) + 1}`;
     });
     updateSelection();
     if (focusTile) tileButtons.get(focusTile).focus();
@@ -260,7 +281,7 @@
     opening = true;
     puzzlePiece.classList.add("is-revealed");
     openTimer = setTimeout(() => {
-      tiles = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      tiles = Array.from({ length: pieceCount }, (_, index) => index + 1);
       moves = 0;
       selectedTile = null;
       moveCount.textContent = "0";
