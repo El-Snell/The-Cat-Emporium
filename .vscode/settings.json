@@ -9,10 +9,12 @@
             "packageManager": "ms-python.python:pip"
         }
     ],
-    "chat.agent.enabled": false,
-    "chat.disableAIFeatures": true,
+    "chat.agent.enabled": true,
+    "chat.disableAIFeatures": false,
     "cSpell.words": [
         "Anthropophobia",
         "lightgallery"
-    ]
+    ],
+    "workbench.browser.enableChatTools": false,
+    "workbench.browser.sendElementsToChat.attachImages": false
 }
