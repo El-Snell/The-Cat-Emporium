@@ -7,6 +7,7 @@ const middle = document.querySelector(".middle")
 const normal = document.querySelector(".normal")
 const extended = document.querySelector(".extended")
 const fontToggle = document.getElementById("fontToggle");
+const sizeToggle = document.getElementById("sizeToggle");
 const body = document.querySelector("body[name='body']");
 const reg = document.querySelectorAll(".reginf");
 const cust = document.querySelectorAll(".custfontinf");
@@ -102,6 +103,30 @@ fontToggle.addEventListener("change", function() {
     cust[i].style.display = isFont ? "none" : "inline";
   }
   localStorage.setItem("custFont", isFont);
+  reload_page()
+});
+// Load saved size preference
+if (localStorage.getItem("size") === "true") {
+  sizeToggle.checked = true;
+  body.classList.add("size");
+} else if (localStorage.getItem("size") === "false") {
+  sizeToggle.checked = false;
+  body.classList.remove("size");
+}
+
+// Toggle size preference
+sizeToggle.addEventListener("change", function() {
+  const isSize = sizeToggle.checked;
+  if (isSize === "true") {
+    body.classList.add("size"); 
+  } else if (isSize === "false") {
+    body.classList.remove("size");
+  }
+  for (let i = 0; i < reg.length; i++) {
+    reg[i].style.display = isSize ? "inline" : "none";
+    cust[i].style.display = isSize ? "none" : "inline";
+  }
+  localStorage.setItem("size", isSize);
   reload_page()
 });
 

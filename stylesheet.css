@@ -13,6 +13,9 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
   transition: background 0.3s, color 0.3s
 }
+.size {
+  font-size: 40px;
+}
 .cat {
   background-size: contain !important;
 }
